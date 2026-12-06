@@ -495,15 +495,21 @@
       addDoc
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
-    // 1. REPLACE WITH YOUR FIREBASE PROJECT CONFIG
-    const firebaseConfig = {
-      apiKey: "YOUR_FIREBASE_API_KEY",
-      authDomain: "YOUR_PROJECT.firebaseapp.com",
-      projectId: "YOUR_FIREBASE_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT.firebasestorage.app",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
-    };
+	// Your web app's Firebase configuration
+	// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+	const firebaseConfig = {
+	  apiKey: "AIzaSyD-9HE5_ufdLfzL4Q5PqmauKVPJuiPcDgo",
+	  authDomain: "receipt-tracker-f4a6d.firebaseapp.com",
+	  projectId: "receipt-tracker-f4a6d",
+	  storageBucket: "receipt-tracker-f4a6d.firebasestorage.app",
+	  messagingSenderId: "918075452367",
+	  appId: "1:918075452367:web:8bd6c48ff6704989c280ba",
+	  measurementId: "G-DH4MJD7D0V"
+	};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);

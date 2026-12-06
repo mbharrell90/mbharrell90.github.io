@@ -486,6 +486,7 @@
   <!-- Firebase v13 Modular SDK -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
     import {
       getFirestore,
       collection,
@@ -507,13 +508,14 @@
 	  measurementId: "G-DH4MJD7D0V"
 	};
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+	signInAnonymously(auth).catch((err) => console.error("Auth error:", err));
+	
     // Application State
     let allReceipts = [];
     let selectedAccount = "ALL";

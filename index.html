@@ -485,8 +485,8 @@
 
   <!-- Firebase v13 Modular SDK -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
-    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
+	import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
     import {
       getFirestore,
       collection,
@@ -513,57 +513,46 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-	signInAnonymously(auth).catch((err) => console.error("Auth error:", err));
-	
-    // Application State
-    let allReceipts = [];
-    let selectedAccount = "ALL";
-    let selectedCategory = "ALL";
-    let searchQuery = "";
-    let pendingParsedItems = [];
+    // Sign in silently, then attach the live Firestore listener once authenticated
+    signInAnonymously(auth).catch((err) => console.error("Auth error:", err));
 
-    // DOM Elements
-    const receiptListEl = document.getElementById("receiptList");
-    const accountPillsEl = document.getElementById("accountPills");
-    const searchInputEl = document.getElementById("searchInput");
-    const categoryFilterEl = document.getElementById("categoryFilter");
-    const syncStatusEl = document.getElementById("syncStatus");
+    onAuthStateChanged(auth, (user) => {
+      if (!user) return;
 
-    // 2. LIVE FIRESTORE LISTENER
-    const receiptsQuery = query(collection(db, "receipts"), orderBy("date", "desc"));
+      const receiptsQuery = query(collection(db, "receipts"), orderBy("date", "desc"));
+      onSnapshot(receiptsQuery, (snapshot) => {
+        allReceipts = snapshot.docs.map((doc) => {
+          const data = doc.data();
+          let parsedItems = [];
+          try {
+            parsedItems = typeof data.itemsJson === "string"
+              ? JSON.parse(data.itemsJson)
+              : (Array.isArray(data.items) ? data.items : []);
+          } catch (e) {
+            parsedItems = [];
+          }
 
-    onSnapshot(receiptsQuery, (snapshot) => {
-      allReceipts = snapshot.docs.map((doc) => {
-        const data = doc.data();
-        let parsedItems = [];
-        try {
-          parsedItems = typeof data.itemsJson === "string"
-            ? JSON.parse(data.itemsJson)
-            : (Array.isArray(data.items) ? data.items : []);
-        } catch (e) {
-          parsedItems = [];
-        }
+          return {
+            id: doc.id,
+            merchant: data.merchant || "Unknown Merchant",
+            date: data.date || "",
+            subtotal: Number(data.subtotal || 0),
+            tax: Number(data.tax || 0),
+            total: Number(data.total || 0),
+            category: data.category || "Other",
+            sourceType: data.sourceType || "gmail",
+            sourceAccount: data.sourceAccount || "Unknown Source",
+            items: parsedItems
+          };
+        });
 
-        return {
-          id: doc.id,
-          merchant: data.merchant || "Unknown Merchant",
-          date: data.date || "",
-          subtotal: Number(data.subtotal || 0),
-          tax: Number(data.tax || 0),
-          total: Number(data.total || 0),
-          category: data.category || "Other",
-          sourceType: data.sourceType || "gmail",
-          sourceAccount: data.sourceAccount || "Unknown Source",
-          items: parsedItems
-        };
+        syncStatusEl.textContent = `Live • ${allReceipts.length}`;
+        renderAccountPills();
+        renderDashboard();
+      }, (error) => {
+        console.error("Firestore error:", error);
+        syncStatusEl.textContent = "Sync Error";
       });
-
-      syncStatusEl.textContent = `Live • ${allReceipts.length}`;
-      renderAccountPills();
-      renderDashboard();
-    }, (error) => {
-      console.error("Firestore error:", error);
-      syncStatusEl.textContent = "Sync Error";
     });
 
     // 3. DYNAMIC MULTI-ACCOUNT FILTER PILLS

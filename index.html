@@ -513,6 +513,20 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
+	// Application State
+    let allReceipts = [];
+    let selectedAccount = "ALL";
+    let selectedCategory = "ALL";
+    let searchQuery = "";
+    let pendingParsedItems = [];
+
+    // DOM Elements
+    const receiptListEl = document.getElementById("receiptList");
+    const accountPillsEl = document.getElementById("accountPills");
+    const searchInputEl = document.getElementById("searchInput");
+    const categoryFilterEl = document.getElementById("categoryFilter");
+    const syncStatusEl = document.getElementById("syncStatus");
+	
     // Sign in silently, then attach the live Firestore listener once authenticated
     signInAnonymously(auth).catch((err) => console.error("Auth error:", err));
 

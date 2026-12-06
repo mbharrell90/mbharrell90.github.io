@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Household Receipt Hub</title>
+  <link rel="manifest" href="/manifest.json" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-hover: #1b2640;
+      --border: #243252;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 96px;
+    }
+
+    /* Header & Summary Bar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+
+    .header-top {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sync-badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sync-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+
+    /* Search & Filter Controls */
+    .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+
+    .search-row { display: flex; gap: 8px; }
+    .search-box {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--accent); }
+
+    select.filter-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 12px;
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    /* Account Pill Tabs */
+    .pill-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .pill-row::-webkit-scrollbar { display: none; }
+
+    .pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #042f2e;
+    }
+
+    /* Receipt List Cards */
+    .receipt-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .receipt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .receipt-card:hover { background: var(--surface-hover); }
+
+    .receipt-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .merchant-name { font-weight: 700; font-size: 1.02rem; }
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.72rem;
+    }
+    .badge-account { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+    .badge-camera { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+    .badge-cat { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+
+    .receipt-total { font-size: 1.12rem; font-weight: 700; text-align: right; }
+    .item-count { font-size: 0.75rem; color: var(--text-muted); text-align: right; }
+
+    /* Highlighted matching line items during search */
+    .matched-items-preview {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.82rem;
+      color: #a7f3d0;
+    }
+
+    /* Expandable Item Drawer */
+    .items-drawer {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .receipt-card.expanded .items-drawer { display: block; }
+
+    .line-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      padding: 4px 0;
+      color: #e2e8f0;
+    }
+    .line-item-qty { color: var(--text-muted); margin-right: 6px; }
+    .totals-breakdown {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Floating Action Button (Camera Snap) */
+    .fab {
+      position: fixed;
+      bottom: 22px;
+      right: 20px;
+      z-index: 30;
+      background: var(--accent);
+      color: #042f2e;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 20px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 25px rgba(16, 185, 129, 0.35);
+      cursor: pointer;
+    }
+    .fab:active { transform: scale(0.97); }
+
+    /* Modal Backdrop & Dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    @media (min-width: 640px) {
+      .modal { border-radius: 20px; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: border-color 0.15s;
+    }
+    .upload-zone:hover { border-color: var(--accent); }
+
+    .preview-img {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 10px;
+      margin: 10px auto;
+      display: none;
+      object-fit: contain;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .form-group input, .form-group select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 16px;
+      background: var(--accent);
+      color: #042f2e;
+      border: none;
+      border-radius: 10px;
+      padding: 13px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      text-align: center;
+      color: var(--accent);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <h1>Receipt Hub</h1>
+      <div class="sync-badge"><span class="sync-dot"></span><span id="syncStatus">Connecting...</span></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Filtered Total</div>
+        <div class="kpi-value" id="kpiTotal">$0.00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">This Month</div>
+        <div class="kpi-value" id="kpiMonth">$0.00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Receipts</div>
+        <div class="kpi-value" id="kpiCount">0</div>
+      </div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="controls">
+      <div class="search-row">
+        <input type="search" id="searchInput" class="search-box" placeholder="Search store or item (e.g., milk, oil filter, Zaxby's)..." />
+        <select id="categoryFilter" class="filter-select" aria-label="Category Filter">
+          <option value="ALL">All Categories</option>
+          <option value="Groceries">Groceries</option>
+          <option value="Dining">Dining</option>
+          <option value="Automotive">Automotive</option>
+          <option value="Home & Garden">Home & Garden</option>
+          <option value="Kids">Kids</option>
+          <option value="Utilities">Utilities</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <!-- Dynamic Account Pills (All + each linked Gmail / Photo source) -->
+      <div class="pill-row" id="accountPills">
+        <button class="pill active" data-account="ALL">All Accounts</button>
+      </div>
+    </section>
+
+    <!-- Live Transaction Feed -->
+    <section class="receipt-list" id="receiptList">
+      <div class="empty-state">Loading receipts from Firestore...</div>
+    </section>
+  </main>
+
+  <!-- Floating Camera Upload Trigger -->
+  <button class="fab" id="openCameraModalBtn">
+    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    Snap Receipt
+  </button>
+
+  <!-- Mobile Photo Upload & OCR Review Modal -->
+  <div class="modal-backdrop" id="cameraModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Scan Paper Receipt</h2>
+        <button class="close-btn" id="closeCameraModalBtn">&times;</button>
+      </div>
+
+      <label class="upload-zone" for="receiptFileInput">
+        <div id="uploadPrompt">
+          <strong>Tap to Open Camera or Choose Photo</strong>
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">
+            Automatically extracts store, date, line items &amp; total
+          </p>
+        </div>
+        <img id="imagePreview" class="preview-img" alt="Receipt Preview" />
+      </label>
+      <input type="file" id="receiptFileInput" accept="image/*" capture="environment" hidden />
+
+      <div id="ocrStatus" class="status-msg"></div>
+
+      <!-- Editable OCR Verification Form -->
+      <form id="reviewForm" style="display: none;">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="editMerchant">Merchant</label>
+            <input type="text" id="editMerchant" required />
+          </div>
+          <div class="form-group">
+            <label for="editDate">Date</label>
+            <input type="date" id="editDate" required />
+          </div>
+          <div class="form-group">
+            <label for="editTotal">Total ($)</label>
+            <input type="number" step="0.01" id="editTotal" required />
+          </div>
+          <div class="form-group">
+            <label for="editCategory">Category</label>
+            <select id="editCategory">
+              <option value="Groceries">Groceries</option>
+              <option value="Dining">Dining</option>
+              <option value="Automotive">Automotive</option>
+              <option value="Home & Garden">Home & Garden</option>
+              <option value="Kids">Kids</option>
+              <option value="Utilities">Utilities</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editUploadedBy">Uploaded By</label>
+            <select id="editUploadedBy">
+              <option value="Matthew (Photo)">Matthew (Photo)</option>
+              <option value="Caroline (Photo)">Caroline (Photo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="parsedItemsReview" style="margin-top: 12px; font-size: 0.82rem; color: var(--text-muted);"></div>
+
+        <button type="submit" class="btn-primary" id="saveReceiptBtn">Save to Shared History</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase v13 Modular SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      query,
+      orderBy,
+      onSnapshot,
+      addDoc
+    } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+
+    // 1. REPLACE WITH YOUR FIREBASE PROJECT CONFIG
+    const firebaseConfig = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_FIREBASE_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.firebasestorage.app",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Application State
+    let allReceipts = [];
+    let selectedAccount = "ALL";
+    let selectedCategory = "ALL";
+    let searchQuery = "";
+    let pendingParsedItems = [];
+
+    // DOM Elements
+    const receiptListEl = document.getElementById("receiptList");
+    const accountPillsEl = document.getElementById("accountPills");
+    const searchInputEl = document.getElementById("searchInput");
+    const categoryFilterEl = document.getElementById("categoryFilter");
+    const syncStatusEl = document.getElementById("syncStatus");
+
+    // 2. LIVE FIRESTORE LISTENER
+    const receiptsQuery = query(collection(db, "receipts"), orderBy("date", "desc"));
+
+    onSnapshot(receiptsQuery, (snapshot) => {
+      allReceipts = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        let parsedItems = [];
+        try {
+          parsedItems = typeof data.itemsJson === "string"
+            ? JSON.parse(data.itemsJson)
+            : (Array.isArray(data.items) ? data.items : []);
+        } catch (e) {
+          parsedItems = [];
+        }
+
+        return {
+          id: doc.id,
+          merchant: data.merchant || "Unknown Merchant",
+          date: data.date || "",
+          subtotal: Number(data.subtotal || 0),
+          tax: Number(data.tax || 0),
+          total: Number(data.total || 0),
+          category: data.category || "Other",
+          sourceType: data.sourceType || "gmail",
+          sourceAccount: data.sourceAccount || "Unknown Source",
+          items: parsedItems
+        };
+      });
+
+      syncStatusEl.textContent = `Live • ${allReceipts.length}`;
+      renderAccountPills();
+      renderDashboard();
+    }, (error) => {
+      console.error("Firestore error:", error);
+      syncStatusEl.textContent = "Sync Error";
+    });
+
+    // 3. DYNAMIC MULTI-ACCOUNT FILTER PILLS
+    function renderAccountPills() {
+      const accounts = Array.from(new Set(allReceipts.map(r => r.sourceAccount))).sort();
+      const buttons = [`<button class="pill ${selectedAccount === 'ALL' ? 'active' : ''}" data-account="ALL">All Accounts</button>`];
+
+      accounts.forEach(acc => {
+        const isActive = selectedAccount === acc ? "active" : "";
+        buttons.push(`<button class="pill ${isActive}" data-account="${escapeHtml(acc)}">${escapeHtml(acc)}</button>`);
+      });
+
+      accountPillsEl.innerHTML = buttons.join("");
+      accountPillsEl.querySelectorAll(".pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedAccount = btn.dataset.account;
+          renderAccountPills();
+          renderDashboard();
+        });
+      });
+    }
+
+    // 4. FILTERING, ITEMIZED SEARCH & KPI RENDERING
+    function renderDashboard() {
+      const term = searchQuery.trim().toLowerCase();
+      const currentMonthPrefix = new Date().toISOString().slice(0, 7);
+
+      const filtered = allReceipts.filter(r => {
+        if (selectedAccount !== "ALL" && r.sourceAccount !== selectedAccount) return false;
+        if (selectedCategory !== "ALL" && r.category !== selectedCategory) return false;
+        if (!term) return true;
+
+        const merchantMatch = r.merchant.toLowerCase().includes(term);
+        const itemMatch = r.items.some(item => (item.name || "").toLowerCase().includes(term));
+        return merchantMatch || itemMatch;
+      });
+
+      const filteredSum = filtered.reduce((acc, r) => acc + r.total, 0);
+      const monthSum = allReceipts
+        .filter(r => r.date.startsWith(currentMonthPrefix))
+        .reduce((acc, r) => acc + r.total, 0);
+
+      document.getElementById("kpiTotal").textContent = formatMoney(filteredSum);
+      document.getElementById("kpiMonth").textContent = formatMoney(monthSum);
+      document.getElementById("kpiCount").textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        receiptListEl.innerHTML = `<div class="empty-state">No receipts match your current filters.</div>`;
+        return;
+      }
+
+      receiptListEl.innerHTML = filtered.map(r => {
+        const isCamera = r.sourceType === "camera";
+        const badgeClass = isCamera ? "badge-camera" : "badge-account";
+
+        const matchingItems = term
+          ? r.items.filter(i => (i.name || "").toLowerCase().includes(term))
+          : [];
+
+        const matchedPreviewHtml = matchingItems.length > 0
+          ? `<div class="matched-items-preview">Matched: ${matchingItems.map(i => `${escapeHtml(i.name)} (${formatMoney(i.price)})`).join(" • ")}</div>`
+          : "";
+
+        const itemsHtml = r.items.length > 0
+          ? r.items.map(i => `
+              <div class="line-item">
+                <span><span class="line-item-qty">${i.qty && i.qty > 1 ? i.qty + "x" : ""}</span>${escapeHtml(i.name)}</span>
+                <span>${formatMoney(i.price)}</span>
+              </div>
+            `).join("")
+          : `<div class="line-item" style="color:var(--text-muted)">No itemized lines captured</div>`;
+
+        return `
+          <article class="receipt-card" onclick="this.classList.toggle('expanded')">
+            <div class="receipt-main">
+              <div>
+                <div class="merchant-name">${escapeHtml(r.merchant)}</div>
+                <div class="meta-line">
+                  <span>${escapeHtml(r.date)}</span>
+                  <span class="badge ${badgeClass}">${escapeHtml(r.sourceAccount)}</span>
+                  <span class="badge badge-cat">${escapeHtml(r.category)}</span>
+                </div>
+              </div>
+              <div>
+                <div class="receipt-total">${formatMoney(r.total)}</div>
+                <div class="item-count">${r.items.length} item${r.items.length === 1 ? "" : "s"}</div>
+              </div>
+            </div>
+            ${matchedPreviewHtml}
+            <div class="items-drawer">
+              ${itemsHtml}
+              <div class="totals-breakdown">
+                <span>Subtotal: ${formatMoney(r.subtotal)}</span>
+                <span>Tax: ${formatMoney(r.tax)}</span>
+                <strong>Total: ${formatMoney(r.total)}</strong>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    searchInputEl.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderDashboard();
+    });
+
+    categoryFilterEl.addEventListener("change", (e) => {
+      selectedCategory = e.target.value;
+      renderDashboard();
+    });
+
+    // 5. MOBILE CAMERA MODAL & CLIENT-SIDE IMAGE COMPRESSION
+    const cameraModal = document.getElementById("cameraModal");
+    const fileInput = document.getElementById("receiptFileInput");
+    const imagePreview = document.getElementById("imagePreview");
+    const uploadPrompt = document.getElementById("uploadPrompt");
+    const ocrStatus = document.getElementById("ocrStatus");
+    const reviewForm = document.getElementById("reviewForm");
+
+    document.getElementById("openCameraModalBtn").addEventListener("click", () => {
+      resetModal();
+      cameraModal.classList.add("open");
+    });
+
+    document.getElementById("closeCameraModalBtn").addEventListener("click", () => {
+      cameraModal.classList.remove("open");
+    });
+
+    function resetModal() {
+      fileInput.value = "";
+      imagePreview.style.display = "none";
+      uploadPrompt.style.display = "block";
+      ocrStatus.textContent = "";
+      reviewForm.style.display = "none";
+      pendingParsedItems = [];
+    }
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      ocrStatus.textContent = "Compressing image & reading receipt with Gemini...";
+      reviewForm.style.display = "none";
+
+      try {
+        const compressedBase64 = await compressImageToBase64(file, 1400, 0.82);
+        imagePreview.src = `data:image/jpeg;base64,${compressedBase64}`;
+        imagePreview.style.display = "block";
+        uploadPrompt.style.display = "none";
+
+        const response = await fetch("/.netlify/functions/parse-receipt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            imageBase64: compressedBase64,
+            mimeType: "image/jpeg",
+            uploadedBy: document.getElementById("editUploadedBy").value
+          })
+        });
+
+        if (!response.ok) throw new Error("OCR endpoint returned an error");
+        const parsed = await response.json();
+
+        document.getElementById("editMerchant").value = parsed.merchant || "";
+        document.getElementById("editDate").value = parsed.date || new Date().toISOString().split("T")[0];
+        document.getElementById("editTotal").value = parsed.total || 0;
+        document.getElementById("editCategory").value = parsed.category || "Other";
+        pendingParsedItems = Array.isArray(parsed.items) ? parsed.items : [];
+
+        document.getElementById("parsedItemsReview").textContent =
+          `Extracted ${pendingParsedItems.length} line item(s) • Tax: ${formatMoney(parsed.tax || 0)}`;
+
+        ocrStatus.textContent = "Review details below and save:";
+        reviewForm.style.display = "block";
+      } catch (err) {
+        console.error(err);
+        ocrStatus.textContent = "Could not auto-read receipt. You can still enter details manually below.";
+        document.getElementById("editDate").value = new Date().toISOString().split("T")[0];
+        reviewForm.style.display = "block";
+      }
+    });
+
+    reviewForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById("saveReceiptBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+
+      try {
+        const totalVal = parseFloat(document.getElementById("editTotal").value) || 0;
+        await addDoc(collection(db, "receipts"), {
+          merchant: document.getElementById("editMerchant").value.trim(),
+          date: document.getElementById("editDate").value,
+          subtotal: totalVal,
+          tax: 0,
+          total: totalVal,
+          category: document.getElementById("editCategory").value,
+          sourceType: "camera",
+          sourceAccount: document.getElementById("editUploadedBy").value,
+          itemsJson: JSON.stringify(pendingParsedItems),
+          createdAt: new Date().toISOString()
+        });
+
+        cameraModal.classList.remove("open");
+      } catch (err) {
+        console.error("Error saving receipt:", err);
+        ocrStatus.textContent = "Failed to save to Firestore. Check security rules.";
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save to Shared History";
+      }
+    });
+
+    function compressImageToBase64(file, maxDim, quality) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve(dataUrl.split(",")[1]);
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    function formatMoney(num) {
+      return "$" + Number(num || 0).toFixed(2);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

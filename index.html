@@ -53,7 +53,33 @@
       gap: 12px;
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
     h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+
+    .btn-export {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-export:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
     .sync-badge {
       font-size: 0.75rem;
       padding: 4px 10px;
@@ -92,9 +118,9 @@
     /* Search & Filter Controls */
     .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 
-    .search-row { display: flex; gap: 8px; }
+    .search-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .search-box {
-      flex: 1;
+      flex: 1 1 220px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -109,10 +135,34 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 0 12px;
+      padding: 10px 12px;
       color: var(--text);
       font-size: 0.88rem;
       outline: none;
+    }
+
+    /* Custom Date Range Bar */
+    .custom-date-row {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .custom-date-row.visible { display: flex; }
+    .custom-date-row input[type="date"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color: var(--text);
+      font-size: 0.84rem;
+      color-scheme: dark;
     }
 
     /* Account Pill Tabs */
@@ -328,6 +378,19 @@
       font-size: 0.92rem;
     }
 
+    .export-option-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .export-option-card:hover { border-color: var(--accent); }
+    .export-option-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 3px; }
+    .export-option-desc { font-size: 0.8rem; color: var(--text-muted); }
+
     .btn-primary {
       width: 100%;
       margin-top: 16px;
@@ -361,7 +424,17 @@
   <header>
     <div class="header-top">
       <h1>Receipt Hub</h1>
-      <div class="sync-badge"><span class="sync-dot"></span><span id="syncStatus">Connecting...</span></div>
+      <div class="header-actions">
+        <button class="btn-export" id="openExportModalBtn" title="Export filtered receipts to CSV">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export CSV
+        </button>
+        <div class="sync-badge"><span class="sync-dot"></span><span id="syncStatus">Connecting...</span></div>
+      </div>
     </div>
   </header>
 
@@ -386,6 +459,16 @@
     <section class="controls">
       <div class="search-row">
         <input type="search" id="searchInput" class="search-box" placeholder="Search store or item (e.g., milk, oil filter, Zaxby's)..." />
+        <select id="periodFilter" class="filter-select" aria-label="Time Period Filter">
+          <option value="ALL">All Time</option>
+          <option value="THIS_MONTH">This Month</option>
+          <option value="LAST_MONTH">Last Month</option>
+          <option value="LAST_90">Last 90 Days</option>
+          <option value="YTD">Year to Date</option>
+          <option value="2026">2026</option>
+          <option value="2025">2025</option>
+          <option value="CUSTOM">Custom Range...</option>
+        </select>
         <select id="categoryFilter" class="filter-select" aria-label="Category Filter">
           <option value="ALL">All Categories</option>
           <option value="Groceries">Groceries</option>
@@ -396,6 +479,15 @@
           <option value="Utilities">Utilities</option>
           <option value="Other">Other</option>
         </select>
+      </div>
+
+      <!-- Custom Start/End Date Picker Bar -->
+      <div class="custom-date-row" id="customDateRow">
+        <span>From:</span>
+        <input type="date" id="startDateInput" aria-label="Start Date" />
+        <span>To:</span>
+        <input type="date" id="endDateInput" aria-label="End Date" />
+        <button type="button" class="btn-export" id="clearCustomDateBtn" style="margin-left:auto;">Clear</button>
       </div>
 
       <!-- Dynamic Account Pills (All + each linked Gmail / Photo source) -->
@@ -418,6 +510,33 @@
     </svg>
     Snap Receipt
   </button>
+
+  <!-- CSV Export Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Export Filtered Receipts</h2>
+        <button class="close-btn" id="closeExportModalBtn">&times;</button>
+      </div>
+      <p id="exportSummaryText" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+        Exporting 0 receipts matching your active filters.
+      </p>
+
+      <div class="export-option-card" id="exportSummaryCsvBtn">
+        <div class="export-option-title">Receipt Summary CSV (1 Row per Receipt)</div>
+        <div class="export-option-desc">
+          Date, Merchant, Category, Account, Source, Subtotal, Tax, Total, and a combined Items list. Ideal for monthly budget tracking.
+        </div>
+      </div>
+
+      <div class="export-option-card" id="exportItemizedCsvBtn">
+        <div class="export-option-title">Itemized Line-Items CSV (1 Row per Item)</div>
+        <div class="export-option-desc">
+          Flattens every purchased item onto its own row with Receipt Date, Merchant, Category, Account, Item Name, Qty, and Price.
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Mobile Photo Upload & OCR Review Modal -->
   <div class="modal-backdrop" id="cameraModal">
@@ -485,7 +604,7 @@
 
   <!-- Firebase v13 Modular SDK -->
   <script type="module">
-	import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
     import {
       getFirestore,
@@ -496,27 +615,27 @@
       addDoc
     } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
-	// Your web app's Firebase configuration
-	// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-	const firebaseConfig = {
-	  apiKey: "AIzaSyD-9HE5_ufdLfzL4Q5PqmauKVPJuiPcDgo",
-	  authDomain: "receipt-tracker-f4a6d.firebaseapp.com",
-	  projectId: "receipt-tracker-f4a6d",
-	  storageBucket: "receipt-tracker-f4a6d.firebasestorage.app",
-	  messagingSenderId: "918075452367",
-	  appId: "1:918075452367:web:8bd6c48ff6704989c280ba",
-	  measurementId: "G-DH4MJD7D0V"
-	};
+    const firebaseConfig = {
+      apiKey: "AIzaSyD-9HE5_ufdLfzL4Q5PqmauKVPJuiPcDgo",
+      authDomain: "receipt-tracker-f4a6d.firebaseapp.com",
+      projectId: "receipt-tracker-f4a6d",
+      storageBucket: "receipt-tracker-f4a6d.firebasestorage.app",
+      messagingSenderId: "918075452367",
+      appId: "1:918075452367:web:8bd6c48ff6704989c280ba"
+    };
 
-    // Initialize Firebase
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-	// Application State
+    // Application State
     let allReceipts = [];
+    let currentFilteredReceipts = [];
     let selectedAccount = "ALL";
     let selectedCategory = "ALL";
+    let selectedPeriod = "ALL";
+    let customStartDate = "";
+    let customEndDate = "";
     let searchQuery = "";
     let pendingParsedItems = [];
 
@@ -524,9 +643,13 @@
     const receiptListEl = document.getElementById("receiptList");
     const accountPillsEl = document.getElementById("accountPills");
     const searchInputEl = document.getElementById("searchInput");
+    const periodFilterEl = document.getElementById("periodFilter");
+    const customDateRowEl = document.getElementById("customDateRow");
+    const startDateInputEl = document.getElementById("startDateInput");
+    const endDateInputEl = document.getElementById("endDateInput");
     const categoryFilterEl = document.getElementById("categoryFilter");
     const syncStatusEl = document.getElementById("syncStatus");
-	
+
     // Sign in silently, then attach the live Firestore listener once authenticated
     signInAnonymously(auth).catch((err) => console.error("Auth error:", err));
 
@@ -569,7 +692,32 @@
       });
     });
 
-    // 3. DYNAMIC MULTI-ACCOUNT FILTER PILLS
+    // Date Window Resolution Helper
+    function getActiveDateBounds() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+
+      if (selectedPeriod === "ALL") return { start: "", end: "" };
+      if (selectedPeriod === "THIS_MONTH") return { start: `${yyyy}-${mm}-01`, end: `${yyyy}-${mm}-31` };
+      if (selectedPeriod === "LAST_MONTH") {
+        const prev = new Date(yyyy, now.getMonth() - 1, 1);
+        const py = prev.getFullYear();
+        const pm = String(prev.getMonth() + 1).padStart(2, "0");
+        return { start: `${py}-${pm}-01`, end: `${py}-${pm}-31` };
+      }
+      if (selectedPeriod === "LAST_90") {
+        const past = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        return { start: past.toISOString().split("T")[0], end: "" };
+      }
+      if (selectedPeriod === "YTD") return { start: `${yyyy}-01-01`, end: "" };
+      if (selectedPeriod === "2026") return { start: "2026-01-01", end: "2026-12-31" };
+      if (selectedPeriod === "2025") return { start: "2025-01-01", end: "2025-12-31" };
+      if (selectedPeriod === "CUSTOM") return { start: customStartDate, end: customEndDate };
+      return { start: "", end: "" };
+    }
+
+    // Dynamic Multi-Account Filter Pills
     function renderAccountPills() {
       const accounts = Array.from(new Set(allReceipts.map(r => r.sourceAccount))).sort();
       const buttons = [`<button class="pill ${selectedAccount === 'ALL' ? 'active' : ''}" data-account="ALL">All Accounts</button>`];
@@ -589,14 +737,17 @@
       });
     }
 
-    // 4. FILTERING, ITEMIZED SEARCH & KPI RENDERING
+    // Filtering, Itemized Search & KPI Rendering
     function renderDashboard() {
       const term = searchQuery.trim().toLowerCase();
       const currentMonthPrefix = new Date().toISOString().slice(0, 7);
+      const { start: dateStart, end: dateEnd } = getActiveDateBounds();
 
       const filtered = allReceipts.filter(r => {
         if (selectedAccount !== "ALL" && r.sourceAccount !== selectedAccount) return false;
         if (selectedCategory !== "ALL" && r.category !== selectedCategory) return false;
+        if (dateStart && r.date < dateStart) return false;
+        if (dateEnd && r.date > dateEnd) return false;
         if (!term) return true;
 
         const merchantMatch = r.merchant.toLowerCase().includes(term);
@@ -604,9 +755,11 @@
         return merchantMatch || itemMatch;
       });
 
+      currentFilteredReceipts = filtered;
+
       const filteredSum = filtered.reduce((acc, r) => acc + r.total, 0);
       const monthSum = allReceipts
-        .filter(r => r.date.startsWith(currentMonthPrefix))
+        .filter(r => r.date.startsWith(currentMonthPrefix) && (selectedAccount === "ALL" || r.sourceAccount === selectedAccount))
         .reduce((acc, r) => acc + r.total, 0);
 
       document.getElementById("kpiTotal").textContent = formatMoney(filteredSum);
@@ -669,6 +822,7 @@
       }).join("");
     }
 
+    // Filter Event Listeners
     searchInputEl.addEventListener("input", (e) => {
       searchQuery = e.target.value;
       renderDashboard();
@@ -679,7 +833,124 @@
       renderDashboard();
     });
 
-    // 5. MOBILE CAMERA MODAL & CLIENT-SIDE IMAGE COMPRESSION
+    periodFilterEl.addEventListener("change", (e) => {
+      selectedPeriod = e.target.value;
+      if (selectedPeriod === "CUSTOM") {
+        customDateRowEl.classList.add("visible");
+      } else {
+        customDateRowEl.classList.remove("visible");
+      }
+      renderDashboard();
+    });
+
+    startDateInputEl.addEventListener("change", (e) => {
+      customStartDate = e.target.value;
+      renderDashboard();
+    });
+
+    endDateInputEl.addEventListener("change", (e) => {
+      customEndDate = e.target.value;
+      renderDashboard();
+    });
+
+    document.getElementById("clearCustomDateBtn").addEventListener("click", () => {
+      customStartDate = "";
+      customEndDate = "";
+      startDateInputEl.value = "";
+      endDateInputEl.value = "";
+      renderDashboard();
+    });
+
+    // CSV Export Modal & Generator (UTF-8 with BOM for Excel Compatibility)
+    const exportModal = document.getElementById("exportModal");
+
+    document.getElementById("openExportModalBtn").addEventListener("click", () => {
+      const count = currentFilteredReceipts.length;
+      const total = currentFilteredReceipts.reduce((sum, r) => sum + r.total, 0);
+      document.getElementById("exportSummaryText").textContent =
+        `Ready to export ${count} receipt${count === 1 ? "" : "s"} (${formatMoney(total)}) matching your active filters.`;
+      exportModal.classList.add("open");
+    });
+
+    document.getElementById("closeExportModalBtn").addEventListener("click", () => {
+      exportModal.classList.remove("open");
+    });
+
+    function csvEscape(val) {
+      const str = String(val ?? "");
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function downloadCsvFile(filename, rows) {
+      const csvString = rows.map(row => row.map(csvEscape).join(",")).join("\r\n");
+      const blob = new Blob(["\uFEFF" + csvString], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      exportModal.classList.remove("open");
+    }
+
+    document.getElementById("exportSummaryCsvBtn").addEventListener("click", () => {
+      const headers = ["Date", "Merchant", "Category", "Account", "Source", "Subtotal", "Tax", "Total", "Items"];
+      const rows = [headers];
+
+      currentFilteredReceipts.forEach(r => {
+        const itemsSummary = r.items
+          .map(i => `${i.qty && i.qty > 1 ? i.qty + "x " : ""}${i.name} ($${Number(i.price || 0).toFixed(2)})`)
+          .join(" | ");
+        rows.push([
+          r.date,
+          r.merchant,
+          r.category,
+          r.sourceAccount,
+          r.sourceType,
+          r.subtotal.toFixed(2),
+          r.tax.toFixed(2),
+          r.total.toFixed(2),
+          itemsSummary
+        ]);
+      });
+
+      const stamp = new Date().toISOString().split("T")[0];
+      downloadCsvFile(`receipts-summary-${stamp}.csv`, rows);
+    });
+
+    document.getElementById("exportItemizedCsvBtn").addEventListener("click", () => {
+      const headers = ["Date", "Merchant", "Category", "Account", "Item Name", "Qty", "Item Price", "Receipt Total"];
+      const rows = [headers];
+
+      currentFilteredReceipts.forEach(r => {
+        if (!r.items || r.items.length === 0) {
+          rows.push([r.date, r.merchant, r.category, r.sourceAccount, "(No itemized lines)", 1, r.total.toFixed(2), r.total.toFixed(2)]);
+        } else {
+          r.items.forEach(i => {
+            rows.push([
+              r.date,
+              r.merchant,
+              r.category,
+              r.sourceAccount,
+              i.name || "",
+              i.qty || 1,
+              Number(i.price || 0).toFixed(2),
+              r.total.toFixed(2)
+            ]);
+          });
+        }
+      });
+
+      const stamp = new Date().toISOString().split("T")[0];
+      downloadCsvFile(`receipts-itemized-${stamp}.csv`, rows);
+    });
+
+    // Mobile Camera Modal & Client-Side Image Compression
     const cameraModal = document.getElementById("cameraModal");
     const fileInput = document.getElementById("receiptFileInput");
     const imagePreview = document.getElementById("imagePreview");
